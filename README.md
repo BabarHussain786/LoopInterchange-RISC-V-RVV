@@ -48,7 +48,7 @@ The scripts collect execution time and, where supported by the target, cycles, r
 4. Run the corresponding benchmark script.
 5. Preserve raw output together with the summarized results.
 
-The main automation scripts are under `Autovectorization/` and `ManualVectorization/`. Their result directories include `bench_full_results_optcomp/` and `...`. Use the script-provided paths and arguments rather than assuming that every target exposes the same executable name.
+The main automation scripts are under `Autovectorization/` and `ManualVectorization/`. Autovectorized outputs are written under `Autovectorization/bench_full_results_optcomp/`; manual-vectorization support files are under `ManualVectorization/Manual_Benchmarking/`. Use the script-provided paths and arguments rather than assuming that every target exposes the same executable name.
 
 ## Results and provenance
 
