@@ -1,0 +1,15 @@
+/build/
+/datasets/
+/artifacts/
+/results/
+.venv/
+__pycache__/
+*.pyc
+*.part
+*.h5
+*.mat
+*.pt
+*.npz
+*.bin
+core
+core.*
