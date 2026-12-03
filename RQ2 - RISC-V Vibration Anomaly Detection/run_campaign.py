@@ -11,7 +11,15 @@ from pathlib import Path
 
 
 STREAM_COUNTS = (1, 4, 8, 16, 32, 64)
-NATIVE_MODES = ("scalar", "rvv", "ime", "dispatch")
+NATIVE_MODES = ("scalar", "rvv", "rvv-batch", "ime", "dispatch")
+PROTOCOL = "batched-rvv-v3"
+
+
+def scheduled_loads(streams, native):
+    if not native:
+        return {"scalar": list(streams)}
+    return {mode: [1] if mode == "scalar" else list(streams)
+            for mode in NATIVE_MODES if mode != "scalar" or 1 in streams}
 
 
 def invoke(command):
@@ -86,7 +94,7 @@ def main():
     parser.add_argument("--cpu", type=int)
     parser.add_argument("--reps", type=int, default=3)
     parser.add_argument("--service-reps", type=int, default=12)
-    parser.add_argument("--max-batch", type=int, default=8)
+    parser.add_argument("--max-batch", type=int, default=8, help="Common cap for both batched backends")
     parser.add_argument("--streams", nargs="+", type=int, default=list(STREAM_COUNTS))
     parser.add_argument("--deadline-ns", type=int, help="Defaults to one window release period")
     parser.add_argument("--max-wait-ns", type=int, help="Defaults to one quarter of the deadline")
@@ -139,8 +147,10 @@ def main():
             cpu_details = {k: fields[k] for k in ("processor", "model name", "uarch", "isa", "hart")
                            if k in fields}
             break
+    loads = scheduled_loads(args.streams, native)
     campaign = {
         "dataset": idx["dataset"], "board": args.board, "cpu": args.cpu, "actual_native": native,
+        "protocol": PROTOCOL, "modes": list(loads), "mode_loads": loads,
         "max_batch": args.max_batch, "streams": args.streams, "reps": args.reps, "phase": args.phase,
         "release_period_ns": idx["period_ns"], "deadline_ns": deadline, "max_wait_ns": wait,
         "miss_budget": args.miss_budget, "windows_per_stream": idx["windows_per_stream"],
@@ -178,8 +188,7 @@ def main():
     with (args.out / "timing.csv").open("w", encoding="utf-8", newline="") as file:
         writer = None
         for rep in range(1, args.reps + 1):
-            modes = NATIVE_MODES if native else ("scalar",)
-            cases = [(streams, mode) for streams in args.streams for mode in modes]
+            cases = [(streams, mode) for mode, counts in loads.items() for streams in counts]
             rng.shuffle(cases)
             for streams, mode in cases:
                 batch_cap = min(streams, args.max_batch)

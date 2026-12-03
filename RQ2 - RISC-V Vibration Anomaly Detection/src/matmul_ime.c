@@ -1,6 +1,22 @@
 #include "detector.h"
 #include <stdlib.h>
 
+int8_t *ime_pack_weights(const int8_t *weights, size_t n, size_t k)
+{
+    const size_t columns = (n + 3) / 4, depth = (k + 7) / 8;
+    int8_t *packed = malloc(columns * depth * 32);
+    if (!packed) return NULL;
+    for (size_t col = 0; col < columns; ++col)
+        for (size_t p = 0; p < depth; ++p)
+            for (size_t i = 0; i < 4; ++i)
+                for (size_t j = 0; j < 8; ++j) {
+                    size_t x = p * 8 + j, y = col * 4 + i;
+                    packed[(col * depth + p) * 32 + i * 8 + j] =
+                        x < k && y < n ? weights[x * n + y] : 0;
+                }
+    return packed;
+}
+
 #if defined(ENABLE_IME1) && defined(__riscv_vector)
 #include <sys/resource.h>
 #include <sys/wait.h>
@@ -36,7 +52,7 @@ void matmul_ime(const int8_t *a, const int8_t *b, int32_t *c,
     uint64_t start = now_ns();
     size_t rows = (m + 3) / 4, columns = (n + 3) / 4, depth = (k + 7) / 8;
     size_t stride = depth * 32;
-    int8_t left[rows * stride], right[columns * stride];
+    int8_t left[rows * stride];
     for (size_t row = 0; row < rows; ++row)
         for (size_t p = 0; p < depth; ++p)
             for (size_t i = 0; i < 4; ++i)
@@ -44,19 +60,12 @@ void matmul_ime(const int8_t *a, const int8_t *b, int32_t *c,
                     size_t x = row * 4 + i, y = p * 8 + j;
                     left[row * stride + p * 32 + i * 8 + j] = x < m && y < k ? a[x*k+y] : 0;
                 }
-    for (size_t col = 0; col < columns; ++col)
-        for (size_t p = 0; p < depth; ++p)
-            for (size_t i = 0; i < 4; ++i)
-                for (size_t j = 0; j < 8; ++j) {
-                    size_t x = p * 8 + j, y = col * 4 + i;
-                    right[col * stride + p * 32 + i * 8 + j] = x < k && y < n ? b[x*n+y] : 0;
-                }
     *packing += now_ns() - start;
 
     for (size_t row = 0; row < rows; ++row)
         for (size_t col = 0; col < columns; ++col) {
             int32_t tile[16];
-            tile_compute(left + row * stride, right + col * stride, depth, tile);
+            tile_compute(left + row * stride, b + col * stride, depth, tile);
             for (size_t i = 0; i < 4 && row * 4 + i < m; ++i)
                 for (size_t j = 0; j < 4 && col * 4 + j < n; ++j)
                     c[(row * 4 + i) * n + col * 4 + j] = tile[i * 4 + j];
@@ -80,7 +89,10 @@ int ime_probe(void)
         for (int i = 0; i < 65; ++i) a[i] = (int8_t)(i % 13 - 6);
         for (int i = 0; i < 91; ++i) b[i] = (int8_t)(i % 11 - 5);
         matmul_scalar(a, b, expected, 5, 7, 13);
-        matmul_ime(a, b, actual, 5, 7, 13, &packing);
+        int8_t *packed = ime_pack_weights(b, 7, 13);
+        if (!packed) _exit(1);
+        matmul_ime(a, packed, actual, 5, 7, 13, &packing);
+        free(packed);
         for (int i = 0; i < 35; ++i)
             if (actual[i] != expected[i]) _exit(1);
         _exit(0);

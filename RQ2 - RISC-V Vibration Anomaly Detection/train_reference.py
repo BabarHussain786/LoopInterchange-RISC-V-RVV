@@ -146,9 +146,13 @@ def load_signal(dataset_dir, dataset, row, samples_per_step):
         wanted = ("vibration_1", "phase_current_1", "phase_current_2")
         signals = {str(c["Name"]).strip().casefold(): c["Data"] for c in channels}
         try:
-            signal = np.column_stack([np.ravel(signals[key]) for key in wanted])
+            axes = [np.ravel(signals[key]) for key in wanted]
         except KeyError as error:
             raise ValueError(f"Missing Paderborn channel {error} in {path} (found {list(signals)})") from error
+        if len({len(axis) for axis in axes}) != 1:
+            lengths = dict(zip(wanted, map(len, axes)))
+            raise ValueError(f"Check the channel time alignment in {path}: {lengths}")
+        signal = np.column_stack(axes)
     signal = np.asarray(signal, dtype=np.float32)
     if not np.isfinite(signal).all():
         raise ValueError(f"Nonfinite samples in {row['recording']}")
@@ -188,43 +192,7 @@ def score_rows(row, starts, scores, threshold, detector, run):
     } for start, score in zip(starts, scores)]
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dataset", choices=RATES, default="jinan")
-    parser.add_argument("--dataset-dir", required=True, type=Path)
-    parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--steps", type=int, default=64)
-    parser.add_argument("--samples-per-step", type=int, default=16)
-    parser.add_argument("--stride", type=int, default=32, help="GRU timesteps between windows")
-    parser.add_argument("--epochs", type=int, default=8)
-    parser.add_argument("--batch-size", type=int, default=64)
-    parser.add_argument("--threads", type=int, default=2)
-    parser.add_argument("--max-train-windows", type=int, default=128, help="Per healthy recording")
-    parser.add_argument("--eval-limit", type=int, default=0, help="Per recording, 0 scores every window")
-    parser.add_argument("--widths", type=int, nargs=4, default=[100, 50, 50, 100])
-    parser.add_argument("--quantile", type=float, default=.95)
-    parser.add_argument("--seed", type=int, default=1991)
-    parser.add_argument("--validation-only", action="store_true", help="Score only the healthy validation windows")
-    args = parser.parse_args()
-    if (not 1 <= args.steps <= 4096 or not 1 <= args.stride <= args.steps or args.samples_per_step < 1
-        or args.epochs < 1 or args.batch_size < 1 or args.threads < 1 or args.max_train_windows < 1
-        or args.eval_limit < 0 or any(not 1 <= n <= 256 for n in args.widths)
-        or not 0 < args.quantile < 1):
-        parser.error("Invalid model, window or calibration settings")
-    args.out.mkdir(parents=True, exist_ok=False)
-    torch.manual_seed(args.seed)
-    torch.set_num_threads(args.threads)
-    torch.use_deterministic_algorithms(True)
-    rng = np.random.default_rng(args.seed)
-    rows = (jinan_split if args.dataset == "jinan" else paderborn_split)(args.dataset_dir, rng)
-    write_csv(args.out / "split.csv", rows)
-    run = {key: getattr(args, key) for key in ("dataset", "steps", "samples_per_step", "stride", "epochs",
-            "batch_size", "threads", "max_train_windows", "eval_limit", "widths", "quantile", "seed")}
-    run["validation_only"] = args.validation_only
-    run["torch_version"] = str(torch.__version__)
-    run["numpy_version"] = np.__version__
-    run["sample_rate_hz"] = RATES[args.dataset]
-    run["period_ns"] = round(args.stride * args.samples_per_step * 1e9 / RATES[args.dataset])
+def fit_model(args, run, rows, rng):
     train_signals = [load_signal(args.dataset_dir, args.dataset, row, args.samples_per_step)
                      for row in rows if row["split"] == "train" and row["state"] == "healthy"]
     if not train_signals or any(len(signal) < args.steps for signal in train_signals):
@@ -250,29 +218,94 @@ def main():
             optimizer.step()
             loss_sum += float(loss.detach()) * len(batch)
         print(f"epoch {epoch + 1}: healthy train MSE {loss_sum / len(values):.6g}", flush=True)
+    return model
 
+
+def evaluate_model(model, args, run, rows):
     model.eval()
     calibration = {"gru_fp32": [], "rms": []}
     scored = []
     for row in rows:
-        if args.validation_only and row["split"] != "val":
+        if run["validation_only"] and row["split"] != "val":
             continue
-        if row["split"] == "train" or (row["split"] == "val" and row["state"] != "healthy"):
+        healthy_validation = row["split"] == "val" and row["state"] == "healthy"
+        if row["split"] == "train" or (row["split"] == "val"
+                                      and not (healthy_validation or args.validation_study)):
             continue
-        starts, values = read_windows(args.dataset_dir, run, row, args.eval_limit)
-        scores = {"gru_fp32": fp_scores(model, values, args.batch_size),
+        starts, values = read_windows(args.dataset_dir, run, row, run["eval_limit"])
+        scores = {"gru_fp32": fp_scores(model, values, run["batch_size"]),
                   "rms": np.sqrt(np.square(values).mean(axis=(1, 2)))}
-        if row["split"] == "val":
+        if healthy_validation:
             for name, result in scores.items():
                 calibration[name].append(result)
         scored.append((row, starts, scores))
 
-    run["thresholds"] = {name: float(np.quantile(np.concatenate(result), args.quantile))
+    run["thresholds"] = {name: float(np.quantile(np.concatenate(result), run["quantile"]))
                          for name, result in calibration.items()}
-    prediction_rows = [
+    return [
         item for row, starts, scores in scored for name, result in scores.items()
         for item in score_rows(row, starts, result, run["thresholds"][name], name, run)
     ]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dataset", choices=RATES, default="jinan")
+    parser.add_argument("--dataset-dir", required=True, type=Path)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--steps", type=int, default=64)
+    parser.add_argument("--samples-per-step", type=int, default=16)
+    parser.add_argument("--stride", type=int, default=32, help="GRU timesteps between windows")
+    parser.add_argument("--epochs", type=int, default=8)
+    parser.add_argument("--batch-size", type=int, default=64)
+    parser.add_argument("--threads", type=int, default=2)
+    parser.add_argument("--max-train-windows", type=int, default=128, help="Per healthy recording")
+    parser.add_argument("--eval-limit", type=int, default=0, help="Per recording, 0 scores every window")
+    parser.add_argument("--widths", type=int, nargs=4, default=[100, 50, 50, 100])
+    parser.add_argument("--quantile", type=float, default=.95)
+    parser.add_argument("--seed", type=int, default=1991)
+    validation = parser.add_mutually_exclusive_group()
+    validation.add_argument("--validation-only", action="store_true",
+                            help="Score only the healthy validation windows")
+    validation.add_argument("--validation-study", action="store_true",
+                            help="Score healthy and faulty validation windows, with healthy-only calibration")
+    parser.add_argument("--score-reference", type=Path,
+                        help="Reuse the saved model, split and settings in this reference directory")
+    args = parser.parse_args()
+    if (not 1 <= args.steps <= 4096 or not 1 <= args.stride <= args.steps or args.samples_per_step < 1
+        or args.epochs < 1 or args.batch_size < 1 or args.threads < 1 or args.max_train_windows < 1
+        or args.eval_limit < 0 or any(not 1 <= n <= 256 for n in args.widths)
+        or not 0 < args.quantile < 1):
+        parser.error("Invalid model, window or calibration settings")
+    if args.score_reference:
+        run = json.loads((args.score_reference / "reference.json").read_text())
+        rows = read_csv(args.score_reference / "split.csv")
+    else:
+        run = {key: getattr(args, key) for key in ("dataset", "steps", "samples_per_step", "stride", "epochs",
+                "batch_size", "threads", "max_train_windows", "eval_limit", "widths", "quantile", "seed")}
+        run["sample_rate_hz"] = RATES[args.dataset]
+        run["period_ns"] = round(args.stride * args.samples_per_step * 1e9 / RATES[args.dataset])
+        rng = np.random.default_rng(args.seed)
+        rows = (jinan_split if args.dataset == "jinan" else paderborn_split)(args.dataset_dir, rng)
+    if args.validation_study and not any(row["split"] == "val" and row["state"] != "healthy" for row in rows):
+        parser.error("The split contains no faulty validation recordings for the detector study")
+
+    args.out.mkdir(parents=True, exist_ok=False)
+    torch.manual_seed(run["seed"])
+    torch.set_num_threads(run["threads"])
+    torch.use_deterministic_algorithms(True)
+    run["validation_only"] = args.validation_only or args.validation_study
+    run["validation_study"] = args.validation_study
+    run["torch_version"] = str(torch.__version__)
+    run["numpy_version"] = np.__version__
+    write_csv(args.out / "split.csv", rows)
+    if args.score_reference:
+        model = Detector(run["widths"])
+        model.load_state_dict(torch.load(args.score_reference / "model_fp32.pt",
+                                         map_location="cpu", weights_only=True))
+    else:
+        model = fit_model(args, run, rows, rng)
+    prediction_rows = evaluate_model(model, args, run, rows)
     torch.save(model.state_dict(), args.out / "model_fp32.pt")
     write_csv(args.out / "fp32_scores.csv", prediction_rows)
     (args.out / "reference.json").write_text(json.dumps(run, indent=2) + "\n", encoding="utf-8")

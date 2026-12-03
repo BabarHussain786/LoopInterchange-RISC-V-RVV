@@ -32,12 +32,17 @@ static int projection_load(projection_t *p, FILE *file, size_t input, size_t out
         || !read_file(p->bias, 4, output, file)) return 0;
     for (size_t j = 0; j < output; ++j)
         if (!isfinite(p->scale[j]) || p->scale[j] <= 0 || !isfinite(p->bias[j])) return 0;
+#if defined(ENABLE_IME1) && defined(__riscv_vector)
+    p->ime_weights = ime_pack_weights(p->weights, output, input);
+    if (!p->ime_weights) return 0;
+#endif
     return 1;
 }
 
 static void projection_free(projection_t *p)
 {
     free(p->weights);
+    free(p->ime_weights);
     free(p->scale);
     free(p->bias);
 }
@@ -141,12 +146,15 @@ static void project(const projection_t *p, scratch_t *s, backend_t backend, cons
         }
     }
     clock->packing_ns += now_ns() - start;
+    uint64_t packing_before = clock->packing_ns;
+    start = now_ns();
     if (backend == RVV)
         matmul_rvv(s->quantized, p->weights, s->accumulators, rows, n, k);
     else if (backend == IME)
-        matmul_ime(s->quantized, p->weights, s->accumulators, rows, n, k, &clock->packing_ns);
+        matmul_ime(s->quantized, p->ime_weights, s->accumulators, rows, n, k, &clock->packing_ns);
     else
         matmul_scalar(s->quantized, p->weights, s->accumulators, rows, n, k);
+    clock->matrix_ns += (now_ns() - start) - (clock->packing_ns - packing_before);
 
     for (size_t i = 0; i < rows; ++i)
         for (size_t j = 0; j < n; ++j)

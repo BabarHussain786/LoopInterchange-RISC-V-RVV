@@ -1,6 +1,6 @@
 # Deadline-Aware Vector and Matrix Dispatch for Multi-Stream Vibration Anomaly Detection on RISC-V
 
-This repository trains a three-axis vibration GRU autoencoder on healthy recordings, compares its reconstruction score with RMS, exports an INT8 model and replays timed detector windows through scalar, RVV, fixed-batch IME and deadline-aware RVV/IME execution.
+This repository trains a three-axis vibration GRU autoencoder on healthy recordings, compares its reconstruction score with RMS, exports an INT8 model and replays timed detector windows through scalar, immediate RVV, fixed-batch RVV, fixed-batch IME and deadline-aware RVV/IME execution.
 
 The [experiment plan](docs/experiment_plan.md) defines eight experiments, six figures and three tables. Raw waveforms, generated checkpoints, binaries and results are kept in local ignored directories. The scripts accept a dataset stored outside the code folder.
 
@@ -39,6 +39,17 @@ The starting configuration uses 64 GRU steps. Each step is a mean over 16 adjace
 
 Use new output folder names for separate experiments. A small laptop functional test can use --epochs 1 --steps 8 --stride 4 --widths 8 4 4 8 --max-train-windows 4 --eval-limit 3. These settings are for checking the pipeline.
 
+The 0.95 threshold quantile is a pilot setting. It flags about 5% of healthy calibration windows when scores have few ties. State the validation operating point before reporting held-out results. Distinguish flagged windows from alarm events.
+
+For E9, first score the saved pilot checkpoint on the validation profiles. Then train each candidate with --validation-study and the single setting under test. Keep the seed fixed so the profile assignments match. A saved reference is scored using its recorded settings and split.
+
+~~~sh
+python train_reference.py --dataset-dir "$JINAN" --validation-study \
+    --score-reference artifacts/jinan-fp32 --out artifacts/e9-validation/baseline
+python train_reference.py --dataset-dir "$JINAN" --validation-study --epochs 16 \
+    --out artifacts/e9-validation/epochs-16
+~~~
+
 ## Build and validate on K1 and K3
 
 Copy the code and the generated INT8 artifact folder to each board. On K1 use an IME-capable cluster 0 core. On K3 select a core where the 256-bit IME1 arithmetic probe passes.
@@ -53,7 +64,11 @@ The portable check is make ISA=host check. The RVV build is make ISA=rvv. A nati
 
 ## Run the campaigns
 
-Use the same model, trace, deadline, wait and offered loads on K1 and K3. The defaults are one hop for the deadline, one quarter hop for the maximum grouping wait, and loads of 1, 4, 8, 16, 32 and 64 streams. Freeze these settings before the benchmark.
+Use the same model, trace, deadline, wait and offered loads on K1 and K3. The defaults are one hop for the deadline, one quarter hop for the maximum grouping wait, and loads of 1, 4, 8, 16, 32 and 64 streams. The default batch cap is eight for both RVV and IME. Use --max-batch to test larger caps in separate runs. Freeze these settings before the benchmark.
+
+On K1 and K3, scalar is timed at one stream only. Both RVV modes, fixed-batch IME and dispatch run at every requested stream count. The campaign manifest records the loads for each mode.
+
+The default 64 windows per stream are for a pilot. For full-duration timing, repeat the INT8 export with --trace-windows 0 and a new output directory. This uses the shortest selected recording to set a common trace duration across the distinct replay streams. It reuses the saved FP32 model and split.
 
 ~~~sh
 python3 run_campaign.py --board k1 --cpu 0 --exe-dir build/ime1 \
@@ -63,6 +78,8 @@ python3 run_campaign.py --board k1 --cpu 0 --exe-dir build/ime1 \
 ~~~
 
 On K3, use --board k3, a verified CPU number and a distinct --out path. The default load staggers window releases across streams. An aligned release can be run separately as a sensitivity check. All requested windows are processed and checked for missing or duplicated records. A late window counts as a missed deadline.
+
+Fixed-batch RVV and IME use the same grouping rule. Dispatch compares both calibrated service costs at each batch size. The detector-specific RVV kernel reuses each weight vector across four activation rows. IME packs its fixed weights once at model load. The CSV records matrix time inside inference and idle wake-up delay inside queue time. Keep both in end-to-end latency and use the component times to explain differences.
 
 ## Paderborn validation and final analysis
 

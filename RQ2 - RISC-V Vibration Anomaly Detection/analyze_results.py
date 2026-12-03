@@ -10,6 +10,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import FancyBboxPatch
+from run_campaign import PROTOCOL, scheduled_loads
 
 
 def read_rows(path):
@@ -133,12 +134,16 @@ def timing_data(campaigns, smoke):
     boards = {item["board"] for item in metadata}
     if not smoke and (boards != {"k1", "k3"} or any(not item["actual_native"] for item in metadata)):
         raise ValueError("Provide both completed native K1 and K3 campaigns.")
+    if not smoke and any(item.get("protocol") != PROTOCOL
+                         or item.get("mode_loads") != scheduled_loads(item["streams"], native=True)
+                         for item in metadata):
+        raise ValueError("Both native campaigns must use the single-stream scalar and batched RVV protocol.")
     if len(boards) != len(metadata):
         raise ValueError("Provide one complete campaign per board")
-    comparable = ("dataset", "trace_sha256", "model_sha256", "streams", "reps", "phase",
+    comparable = ("protocol", "modes", "mode_loads", "dataset", "trace_sha256", "model_sha256", "streams", "reps", "phase",
                   "deadline_ns", "miss_budget", "release_period_ns", "max_batch", "max_wait_ns")
     for item in metadata[1:]:
-        if any(item[field] != metadata[0][field] for field in comparable):
+        if any(item.get(field) != metadata[0].get(field) for field in comparable):
             raise ValueError("Board campaigns used different workloads or scheduling settings")
     results = []
     for (board, mode, size), rows in sorted(capture.items()):
@@ -152,6 +157,9 @@ def timing_data(campaigns, smoke):
             "miss_fraction": np.mean([int(r["miss"]) for r in rows]),
             "worst_round_miss_fraction": max(np.mean(v) for v in per_round.values()),
             "ime_window_fraction": np.mean([r["backend"] == "ime" for r in rows]),
+            "matrix": np.mean([int(r["matrix_ns"]) for r in rows]) / 1e6 if "matrix_ns" in rows[0] else None,
+            "idle_wakeup": np.mean([int(r["idle_wakeup_ns"]) for r in rows]) / 1e6
+                           if "idle_wakeup_ns" in rows[0] else None,
             "eligible": int(all(np.mean(v) <= config["miss_budget"] for v in per_round.values())),
             **{stage: np.mean([int(r[f"{stage}_ns"]) for r in rows]) / 1e6
                for stage in ("queue", "packing", "inference", "scoring")},
@@ -162,7 +170,10 @@ def timing_data(campaigns, smoke):
 def board_figures(out, metadata, summary):
     boards = [config["board"] for config in metadata]
     modes = sorted({r["mode"] for r in summary})
-    colors = {"scalar": "#888888", "rvv": "#2363a0", "ime": "#bd470c", "dispatch": "#147653"}
+    capacity_modes = [mode for mode in modes if mode != "scalar"] if all(
+        config["actual_native"] for config in metadata) else modes
+    colors = {"scalar": "#888888", "rvv": "#2363a0", "rvv-batch": "#753984",
+              "ime": "#bd470c", "dispatch": "#147653"}
     fig, axes = plt.subplots(1, len(boards), figsize=(3.6 * len(boards), 3.1), squeeze=False)
     for board, ax in zip(boards, axes[0]):
         conf = next(x for x in metadata if x["board"] == board)
@@ -194,7 +205,7 @@ def board_figures(out, metadata, summary):
         ax.set(title=f"{board.upper()}, {size} streams", ylabel="Mean time per window (ms)")
         ax.tick_params(axis="x", labelrotation=15)
         limits = []
-        for mode in modes:
+        for mode in capacity_modes:
             tests = [r for r in board_rows if r["mode"] == mode]
             eligible = [r["streams"] for r in tests if r["eligible"]]
             limit = max(eligible, default=0)
@@ -202,12 +213,12 @@ def board_figures(out, metadata, summary):
             capacity.append({"board": board, "mode": mode, "highest_passing_tested_count": limit,
                              "largest_tested_count": max((r["streams"] for r in tests), default=0)})
         width = .72 / len(boards)
-        axc.bar(np.arange(len(modes)) + width * (i - (len(boards) - 1) / 2),
+        axc.bar(np.arange(len(capacity_modes)) + width * (i - (len(boards) - 1) / 2),
                 limits, width, label=board.upper())
     axes[0][0].legend(frameon=False, fontsize=8)
     fig.tight_layout()
     save(fig, out, "F5_time_breakdown")
-    axc.set(xticks=range(len(modes)), xticklabels=modes, ylabel="Highest passing load (streams)")
+    axc.set(xticks=range(len(capacity_modes)), xticklabels=capacity_modes, ylabel="Highest passing load (streams)")
     axc.legend(frameon=False)
     save(figc, out, "F6_tested_capacity")
     table(out / "capacity_data.csv", capacity)

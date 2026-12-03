@@ -92,12 +92,13 @@ def main():
     parser.add_argument("--reference", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--streams", type=int, default=64)
-    parser.add_argument("--trace-windows", type=int, default=64)
+    parser.add_argument("--trace-windows", type=int, default=64,
+                        help="Timing windows per stream. Use 0 for the shortest full recording.")
     parser.add_argument("--golden-windows", type=int, default=4)
     parser.add_argument("--quality-replay", action="store_true", help="Export all scored test and ramp-down windows for board replay")
     args = parser.parse_args()
-    if not 1 <= args.streams <= 64 or args.trace_windows < 1 or args.golden_windows < 1:
-        parser.error("Streams must be 1..64 and trace lengths must be positive.")
+    if not 1 <= args.streams <= 64 or args.trace_windows < 0 or args.golden_windows < 1:
+        parser.error("Streams must be 1..64, timing windows nonnegative and golden windows positive.")
     args.out.mkdir(parents=True, exist_ok=False)
     run = json.loads((args.reference / "reference.json").read_text())
     if run.get("validation_only"):
@@ -132,13 +133,17 @@ def main():
             relative = f"quality/recording_{len(quality_traces):04}.bin"
             write_trace(args.out / relative, values[None, :, :, :], run["period_ns"])
             quality_traces.append({"recording": row["recording"], "trace": relative})
-        if row["split"] == "val":
+        is_val = row["split"] == "val"
+        if is_val:
             validation.append(scores)
-            _, contiguous = read_windows(args.dataset_dir, run, row)
-            validation_trace.append(contiguous[:args.trace_windows])
-        if row["recording"] in wanted:
-            _, contiguous = read_windows(args.dataset_dir, run, row)
-            test_trace.append((row["recording"], contiguous[:args.trace_windows]))
+        if is_val or row["recording"] in wanted:
+            contiguous = read_windows(args.dataset_dir, run, row)[1] if run["eval_limit"] else values
+            limit = args.trace_windows or None
+            if is_val:
+                # Full-duration timing does not need longer service calibration traces.
+                validation_trace.append(contiguous[:limit if limit is not None else 64].copy())
+            else:
+                test_trace.append((row["recording"], contiguous[:limit].copy()))
 
     threshold = float(np.float32(np.quantile(np.concatenate(validation), run["quantile"])))
     original_threshold = run["thresholds"]["gru_fp32"]
@@ -172,6 +177,7 @@ def main():
         "dataset": run["dataset"], "sample_rate_hz": run["sample_rate_hz"],
         "period_ns": run["period_ns"], "steps": run["steps"], "streams": len(timing),
         "windows_per_stream": common_windows, "test_recordings": selected,
+        "release_span_seconds": (common_windows - 1) * run["period_ns"] / 1e9,
         "threshold_fp32": original_threshold, "threshold_int8": threshold,
     }
     (args.out / "export.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

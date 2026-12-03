@@ -12,11 +12,12 @@
 #define MAX_STEPS 4096
 
 typedef enum { SCALAR, RVV, IME } backend_t;
-typedef enum { IMMEDIATE_SCALAR, IMMEDIATE_RVV, FIXED_IME, DISPATCH } dispatch_mode_t;
+typedef enum { IMMEDIATE_SCALAR, IMMEDIATE_RVV, FIXED_RVV, FIXED_IME, DISPATCH } dispatch_mode_t;
 
 typedef struct {
     size_t input, output;
     int8_t *weights;                 /* K by N, row major */
+    int8_t *ime_weights;             /* immutable packed columns */
     float *scale, *bias;             /* one value per output */
 } projection_t;
 
@@ -34,7 +35,7 @@ typedef struct {
 } scratch_t;
 
 typedef struct {
-    uint64_t packing_ns, inference_ns, scoring_ns;
+    uint64_t packing_ns, inference_ns, scoring_ns, matrix_ns;
 } stages_t;
 
 typedef struct {
@@ -63,6 +64,7 @@ void trace_free(trace_t *trace);
 
 void matmul_scalar(const int8_t *, const int8_t *, int32_t *, size_t, size_t, size_t);
 void matmul_rvv(const int8_t *, const int8_t *, int32_t *, size_t, size_t, size_t);
+int8_t *ime_pack_weights(const int8_t *, size_t, size_t);
 void matmul_ime(const int8_t *, const int8_t *, int32_t *, size_t, size_t, size_t, uint64_t *);
 int rvv_compiled(void);
 int ime_probe(void);

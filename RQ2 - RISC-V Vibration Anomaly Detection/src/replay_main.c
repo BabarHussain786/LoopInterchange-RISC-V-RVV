@@ -6,7 +6,7 @@
 #include <time.h>
 
 typedef struct {
-    uint64_t ready, start, done;
+    uint64_t ready, start, done, idle_wakeup;
     stages_t stages;
     size_t batch;
     backend_t backend;
@@ -23,8 +23,8 @@ static int number(const char *text, uint64_t min, uint64_t max, uint64_t *value)
 
 static int get_mode(const char *text, dispatch_mode_t *mode)
 {
-    const char *names[] = {"scalar", "rvv", "ime", "dispatch"};
-    for (size_t i = 0; i < 4; ++i)
+    const char *names[] = {"scalar", "rvv", "rvv-batch", "ime", "dispatch"};
+    for (size_t i = 0; i < sizeof(names) / sizeof(*names); ++i)
         if (!strcmp(text, names[i])) {
             *mode = (dispatch_mode_t)i;
             return 1;
@@ -46,7 +46,7 @@ static int require_mode(dispatch_mode_t mode)
     return 1;
 }
 
-static int read_service(const char *file, service_t *service)
+static int read_service(const char *file, size_t limit, service_t *service)
 {
     memset(service, 0, sizeof(*service));
     FILE *f = fopen(file, "r");
@@ -63,7 +63,9 @@ static int read_service(const char *file, service_t *service)
         service->rvv[batch] = rvv;
         service->ime[batch] = ime;
     }
-    int ok = fields == EOF && service->rvv[1] && !ferror(f);
+    int ok = fields == EOF && !ferror(f);
+    for (size_t i = 1; ok && i <= limit; ++i)
+        ok = service->rvv[i] && service->ime[i];
     fclose(f);
     return ok;
 }
@@ -86,6 +88,12 @@ static int sleep_until(uint64_t when)
     return status == 0;
 }
 
+static backend_t fixed_backend(dispatch_mode_t mode)
+{
+    if (mode == IMMEDIATE_SCALAR) return SCALAR;
+    return mode == FIXED_IME ? IME : RVV;
+}
+
 static int calibrate(const model_t *model, const trace_t *trace, dispatch_mode_t mode,
                      size_t batch, size_t reps)
 {
@@ -97,7 +105,7 @@ static int calibrate(const model_t *model, const trace_t *trace, dispatch_mode_t
     float scores[MAX_BATCH];
     stages_t stages;
     int ok = inputs && times;
-    backend_t backend = mode == FIXED_IME ? IME : mode == IMMEDIATE_RVV ? RVV : SCALAR;
+    backend_t backend = fixed_backend(mode);
     for (size_t i = 0; ok && i < reps + 3; ++i) {
         uint64_t start = now_ns();
         for (size_t row = 0; row < batch; ++row)
@@ -129,18 +137,20 @@ static int run_replay(const model_t *model, const trace_t *trace, dispatch_mode_
     float scores[MAX_BATCH];
     stages_t warmup;
     if (ok) {
-        backend_t warm_backend = mode == IMMEDIATE_SCALAR ? SCALAR : RVV;
-        if (mode == FIXED_IME) warm_backend = IME;
+        backend_t warm_backend = fixed_backend(mode);
         ok = detect_batch(model, &scratch, warm_backend, get_window(trace, 0, 0), 1, scores, &warmup);
         if (ok && mode == DISPATCH)
             ok = detect_batch(model, &scratch, IME, get_window(trace, 0, 0), 1, scores, &warmup);
     }
     uint64_t epoch = now_ns() + 20000000;
+    uint64_t idle_target = 0, idle_resume = 0;
     for (size_t head = 0; ok && head < count;) {
         uint64_t arrival = release_at(head, streams, epoch, trace->period_ns, stagger);
         uint64_t now = now_ns();
         if (now < arrival) {
             ok = sleep_until(arrival);
+            idle_target = arrival;
+            idle_resume = now_ns();
             continue;
         }
         size_t ready = 1;
@@ -166,23 +176,26 @@ static int run_replay(const model_t *model, const trace_t *trace, dispatch_mode_
         if (!ok) break;
         for (size_t i = 0; i < decision.count; ++i) {
             size_t job = head + i;
-            results[job] = (result_t){release_at(job, streams, epoch, trace->period_ns, stagger),
-                                     start, done, stages, decision.count, decision.backend, scores[i]};
+            uint64_t release = release_at(job, streams, epoch, trace->period_ns, stagger);
+            uint64_t overshoot = release >= idle_target && release < idle_resume ? idle_resume - release : 0;
+            results[job] = (result_t){release, start, done, overshoot,
+                                     stages, decision.count, decision.backend, scores[i]};
         }
         head += decision.count;
     }
     if (ok) {
         const char *backends[] = {"scalar", "rvv", "ime"};
-        puts("stream,window,backend,batch,scheduled_ns,start_ns,done_ns,queue_ns,packing_ns,inference_ns,scoring_ns,latency_ns,deadline_ns,miss,score,alert");
+        puts("stream,window,backend,batch,scheduled_ns,start_ns,done_ns,queue_ns,packing_ns,inference_ns,scoring_ns,latency_ns,deadline_ns,miss,score,alert,matrix_ns,idle_wakeup_ns");
         for (size_t i = 0; i < count; ++i) {
             result_t *r = &results[i];
             uint64_t latency = r->done - r->ready;
             printf("%zu,%zu,%s,%zu,%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64
-                   ",%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%d,%.9g,%d\n",
+                   ",%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%d,%.9g,%d,%" PRIu64 ",%" PRIu64 "\n",
                    i % streams, i / streams, backends[r->backend], r->batch,
                    r->ready - epoch, r->start - epoch, r->done - epoch, r->start - r->ready,
                    r->stages.packing_ns, r->stages.inference_ns, r->stages.scoring_ns,
-                   latency, deadline, latency > deadline, r->score, r->score >= model->threshold);
+                   latency, deadline, latency > deadline, r->score, r->score >= model->threshold,
+                   r->stages.matrix_ns, r->idle_wakeup);
         }
         ok = !ferror(stdout);
     }
@@ -217,7 +230,8 @@ int main(int argc, char **argv)
     int is_replay = argc == 11 && !strcmp(argv[1], "replay");
     int is_scoring = argc == 5 && !strcmp(argv[1], "score");
     if (!is_calibration && !is_replay && !is_scoring) {
-        fputs("Usage: detector calibrate MODEL TRACE MODE BATCH REPS\n"
+        fputs("Usage: detector score MODEL TRACE scalar|rvv|rvv-batch|ime\n"
+              "       detector calibrate MODEL TRACE MODE BATCH REPS\n"
               "       detector replay MODEL TRACE MODE STREAMS DEADLINE_NS WAIT_NS MAX_BATCH COSTS aligned|staggered\n", stderr);
         return EXIT_FAILURE;
     }
@@ -236,11 +250,11 @@ int main(int argc, char **argv)
     int ok = model_load(&model, argv[2]) && trace_load(&trace, argv[3])
              && model.steps == trace.steps && (is_scoring || streams <= trace.streams);
     if (ok && is_scoring)
-        ok = score_trace(&model, &trace, mode == IMMEDIATE_RVV ? RVV : mode == FIXED_IME ? IME : SCALAR);
+        ok = score_trace(&model, &trace, fixed_backend(mode));
     if (ok && is_calibration)
         ok = calibrate(&model, &trace, mode, (size_t)streams, (size_t)reps);
     if (ok && is_replay) {
-        ok = mode != DISPATCH || read_service(argv[9], &service);
+        ok = mode != DISPATCH || read_service(argv[9], (size_t)max_batch, &service);
         if (ok) ok = run_replay(&model, &trace, mode, (size_t)streams, deadline, wait, (size_t)max_batch,
                                 &service, !strcmp(argv[10], "staggered"));
     }

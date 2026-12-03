@@ -22,7 +22,12 @@ static int check_matmul(backend_t backend)
         matmul_scalar(a, b, expected, m, n, k);
         uint64_t packing = 0;
         if (backend == RVV) matmul_rvv(a, b, actual, m, n, k);
-        else if (backend == IME) matmul_ime(a, b, actual, m, n, k, &packing);
+        else if (backend == IME) {
+            int8_t *packed = ime_pack_weights(b, n, k);
+            if (!packed) return 0;
+            matmul_ime(a, packed, actual, m, n, k, &packing);
+            free(packed);
+        }
         else {
             for (size_t i = 0; i < m; ++i)
                 for (size_t j = 0; j < n; ++j) {
@@ -43,13 +48,23 @@ static int check_schedule(void)
 {
     service_t cost = {0};
     cost.rvv[1] = 100;
+    cost.ime[1] = 120;
+    cost.rvv[2] = 190;
+    cost.ime[2] = 205;
+    cost.rvv[4] = 140;
     cost.ime[4] = 160;
-    decision_t batch = choose_dispatch(DISPATCH, 4, 4, 30, 0, 250, 50, &cost);
-    decision_t late = choose_dispatch(DISPATCH, 4, 4, 95, 0, 250, 50, &cost);
-    decision_t wait = choose_dispatch(DISPATCH, 2, 4, 10, 0, 250, 50, &cost);
-    decision_t fixed = choose_dispatch(FIXED_IME, 2, 4, 51, 0, 250, 50, &cost);
-    return batch.backend == IME && batch.count == 4 && late.backend == RVV && late.count == 1
-        && wait.count == 0 && wait.wake == 50 && fixed.count == 2 && fixed.backend == IME;
+    decision_t rvv = choose_dispatch(DISPATCH, 4, 4, 30, 0, 250, 50, &cost);
+    cost.ime[4] = 130;
+    decision_t ime = choose_dispatch(DISPATCH, 4, 4, 30, 0, 250, 50, &cost);
+    decision_t short_budget = choose_dispatch(DISPATCH, 4, 4, 125, 0, 250, 50, &cost);
+    decision_t wait = choose_dispatch(DISPATCH, 1, 4, 10, 0, 250, 50, &cost);
+    decision_t fixed_rvv = choose_dispatch(FIXED_RVV, 2, 4, 51, 0, 250, 50, &cost);
+    decision_t fixed_ime = choose_dispatch(FIXED_IME, 2, 4, 51, 0, 250, 50, &cost);
+    return rvv.backend == RVV && rvv.count == 4 && ime.backend == IME && ime.count == 4
+        && short_budget.backend == RVV && short_budget.count == 1
+        && wait.count == 0 && wait.wake == 50
+        && fixed_rvv.count == fixed_ime.count && fixed_rvv.count == 2
+        && fixed_rvv.backend == RVV && fixed_ime.backend == IME;
 }
 
 static int check_trace(const char *model_file, const char *trace_file, const char *scores_file,
