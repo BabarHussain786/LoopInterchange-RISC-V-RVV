@@ -1,0 +1,192 @@
+#!/bin/bash
+# Ozaki-II GEMM experiment application. Run ./ozbench help for the commands.
+set -uo pipefail
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
+
+EXPS="exp00_gate exp01_engines exp02_accuracy exp03_time_breakdown exp04_vector_matrix_overlap \
+exp05_pipeline_breakdown exp06_throughput exp07_performance_vs_accuracy exp08_prior_implementations \
+exp09_performance_model exp10_application exp11_beyond_fp64 \
+exp12_kernel_sweep exp13_ablation"
+
+usage() {
+    cat <<'EOF'
+Usage: ./ozbench <board> <command> [experiment]
+
+  board     k1 | k3 | host | qemu   (settings in settings/<board>.conf)
+  commands
+    build              copy src and kernels to the work folder, apply the documented
+                       build-copy patches, build everything, record checksums
+    gate               correctness gate (exp00); timing experiments refuse to run
+                       until the gate has passed for the current build
+    estimate <exp|all> dry run: list every setting and the expected time
+    run <exp|all>      run (unattended, resumable: finished settings are skipped)
+    summarize <exp|all> recompute clean/summary.csv from raw data
+    status             progress of the current campaign
+    new-campaign       start a new campaign folder (old ones are kept)
+    pack               one .tar.gz of the current campaign, to copy to the PC
+  experiments
+    exp00_gate exp01_engines exp02_accuracy exp03_time_breakdown
+    exp04_vector_matrix_overlap exp05_pipeline_breakdown exp06_throughput
+    exp07_performance_vs_accuracy exp08_prior_implementations
+    exp09_performance_model exp10_application
+    (a number alone also works: ./ozbench k1 run 3)
+EOF
+}
+
+resolve_exp() {
+    local e="$1"
+    case "$e" in all) echo "$EXPS"; return;; esac
+    if [[ "$e" =~ ^[0-9]+$ ]]; then e=$(printf 'exp%02d' "$e"); fi
+    for x in $EXPS; do [[ "$x" == "$e"* ]] && { echo "$x"; return; }; done
+    die "unknown experiment '$1'"
+}
+
+cmd_build() {
+    LOGFILE="$WORK/build.log"; : > "$LOGFILE"
+    [ -f "$SRC_DIR/Makefile" ] || die "source code not found at $SRC_DIR"
+    [ -d "$KERNELS_DIR/int8_gemm_rvv_ime" ] || die "kernels not found at $KERNELS_DIR"
+    local T="$WORK/build_tree"
+    log "copy $SRC_DIR and $KERNELS_DIR -> $T"
+    rm -rf "$T.tmp"; mkdir -p "$T.tmp/src" "$T.tmp/kernels"
+    ( cd "$SRC_DIR" && tar cf - --exclude=./build . ) | ( cd "$T.tmp/src" && tar xf - ) || die "copy failed"
+    ( cd "$KERNELS_DIR" && tar cf - . ) | ( cd "$T.tmp/kernels" && tar xf - ) || die "copy failed"
+    for k in "$T.tmp"/kernels/*/; do
+        ( cd "$k" && sha256sum -c --quiet CHECKSUMS.sha256 ) || die "kernel copy $(basename "$k") does not match its checksums"
+    done
+    log "kernel copies match their checksums"
+    rm -rf "$T"; mv "$T.tmp" "$T"
+    bash "$APP_DIR/patches/apply_patches.sh" "$KERNEL" "$FORCE_IME" "$S6_IME_KERNEL" 2>&1 | tee -a "$LOGFILE"
+    [ "${PIPESTATUS[0]}" = 0 ] || die "patches failed"
+    local mv=(CC="$CC" S6_RVV_KERNEL="$S6_RVV_KERNEL" S6_IME_KERNEL="$S6_IME_KERNEL")
+    [ -n "${RVCC:-}" ] && mv+=(RVCC="$RVCC")
+    log "make $BUILD_TARGETS"
+    # shellcheck disable=SC2086
+    make -C "$KERNEL" -j"$(nproc)" $BUILD_TARGETS "${mv[@]}" >> "$LOGFILE" 2>&1 || die "make failed (see $LOGFILE)"
+    mkdir -p "$WORK/tools"
+    if [ "$PROFILE" != host ]; then
+        local V cc="$CC" st=""
+        V=$(bin_dir_v) || true; [ -n "$V" ] || die "oz2_time not built"
+        [ "$PROFILE" = qemu ] && { cc="$RVCC"; st="-static"; }
+        log "build int8_time"
+        $cc -std=c11 -O2 -Wall -Wextra -march=rv64gcv_zvl256b -mabi=lp64d $st \
+            -I"$KERNEL/harness" -I"$KERNEL/ozaki_scheme2/src" -I"$KERNEL/int8_backends" \
+            "$APP_DIR/tools/int8_time.c" "$KERNEL/harness/harness.c" \
+            "$V/rvv_adapter.o" "$V/ime_adapter.o" "$V/rvv_kernel.o" "$V/ime_rvv_fallback.o" "$V/s6_backends.o" \
+            -o "$WORK/tools/int8_time" -lm >> "$LOGFILE" 2>&1 || die "int8_time build failed"
+        # exp08 double-double baseline (revision 2026-12); -ffp-contract=off: FMA only in TwoProd
+        log "build dd_time"
+        $cc -std=c11 -O2 -Wall -Wextra -ffp-contract=off -fopenmp -march=rv64gcv_zvl256b -mabi=lp64d $st \
+            "$APP_DIR/tools/dd_time.c" -o "$WORK/tools/dd_time" -lm >> "$LOGFILE" 2>&1 \
+            || log "WARNING: dd_time build failed (exp08 double-double baseline will be skipped)"
+    fi
+    if [ -n "${OPENBLAS_DIR:-}" ] && [ -f "$OPENBLAS_DIR/include/cblas.h" ]; then
+        log "build blas_time against $OPENBLAS_DIR"
+        $CC -std=c11 -O2 -Wall -I"$OPENBLAS_DIR/include" "$APP_DIR/tools/blas_time.c" \
+            -L"$OPENBLAS_DIR/lib" -lopenblas -Wl,-rpath,"$OPENBLAS_DIR/lib" -lm -o "$WORK/tools/blas_time" \
+            >> "$LOGFILE" 2>&1 || log "WARNING: blas_time build failed"
+    else
+        log "OpenBLAS not found (OPENBLAS_DIR=${OPENBLAS_DIR:-}): native BLAS baselines will be skipped"
+    fi
+    # exp10 LU (revision 2026-12-07); -ffp-contract=off: the factors are the same bits everywhere
+    local lu_src=(-I"$KERNEL/harness" -I"$KERNEL/input_generators" -I"$KERNEL/ozaki_scheme2/src" -I"$KERNEL/campaign_tools/programs"
+                  "$APP_DIR/tools/lu_time.c" "$KERNEL/ozaki_scheme2/src/oz2.c" "$KERNEL/ozaki_scheme2/src/oz2_crt.c"
+                  "$KERNEL/input_generators/inputs.c" "$KERNEL/harness/harness.c")
+    local lu_blas=()
+    [ -n "${OPENBLAS_DIR:-}" ] && [ -f "$OPENBLAS_DIR/include/cblas.h" ] && \
+        lu_blas=(-DLU_WITH_CBLAS -I"$OPENBLAS_DIR/include" -L"$OPENBLAS_DIR/lib" -lopenblas -Wl,-rpath,"$OPENBLAS_DIR/lib")
+    log "build lu_time"
+    if [ "$PROFILE" = host ]; then
+        $CC -std=c11 -O2 -Wall -ffp-contract=off -fno-optimize-sibling-calls -fopenmp "${lu_src[@]}" "${lu_blas[@]}" \
+            -o "$WORK/tools/lu_time" -lm >> "$LOGFILE" 2>&1 || log "WARNING: lu_time build failed (exp10 will be skipped)"
+    else
+        local V2 cc2="$CC" st2=""; V2=$(bin_dir_v)
+        [ "$PROFILE" = qemu ] && { cc2="$RVCC"; st2="-static"; }
+        $cc2 -std=c11 -O2 -Wall -ffp-contract=off -fno-optimize-sibling-calls -fopenmp -march=rv64gcv_zvl256b -mabi=lp64d $st2 \
+            -DS9_WITH_S6 -DS9_WITH_S7 -DS9_WITH_S8 -I"$KERNEL/int8_backends" -I"$KERNEL/heterogeneous_split" "${lu_src[@]}" \
+            "$KERNEL/rvv_conversion/oz2_rvv.c" "$KERNEL/rvv_conversion/oz2_rvv_v1.c" "$KERNEL/heterogeneous_split/s8_hetero.c" \
+            "$V2/rvv_adapter.o" "$V2/ime_adapter.o" "$V2/rvv_kernel.o" "$V2/ime_rvv_fallback.o" "$V2/s6_backends.o" \
+            "${lu_blas[@]}" -o "$WORK/tools/lu_time" -lm >> "$LOGFILE" 2>&1 || log "WARNING: lu_time build failed (exp10 will be skipped)"
+    fi
+    build_id > "$WORK/build_id"
+    ( cd "$KERNEL/.." && find src kernels -type f \( -name '*.c' -o -name '*.h' \) -not -path 'src/build/*' | LC_ALL=C sort \
+        | xargs sha256sum ) > "$WORK/build_sources.sha256"
+    log "build done, build id $(cat "$WORK/build_id")"
+}
+
+gate_ok() { [ -f "$WORK/gate_passed" ] && [ "$(cat "$WORK/gate_passed")" = "$(cat "$WORK/build_id" 2>/dev/null)" ]; }
+
+run_exp() {   # run_exp <exp> <mode run|estimate>
+    local e="$1"
+    export OZBENCH_MODE="$2"
+    EXP_DIR=$(exp_dir "$e"); LOGFILE="$EXP_DIR/log.txt"
+    [ -f "$APP_DIR/experiments/$e.sh" ] || die "experiment script experiments/$e.sh missing"
+    # shellcheck disable=SC1090
+    source "$APP_DIR/experiments/$e.sh"
+    if [ "$2" = estimate ]; then
+        EST_FILE="$EXP_DIR/metadata/estimate_plan.txt"; : > "$EST_FILE"
+        exp_main
+        export RATE_IME_INT8_GOPS RATE_RVV_INT8_GOPS RATE_FP64_GFLOPS RATE_FP32_GFLOPS PRODUCT_SHARE RATE_MPFR_GFLOPS
+        echo "== $e"
+        if [ -s "$EST_FILE" ]; then python3 "$APP_DIR/lib/estimate.py" "$EST_FILE"
+        else cat "$EXP_DIR/PENDING.txt" 2>/dev/null || echo "(nothing to run on $PROFILE)"; fi
+        rm -f "$EXP_DIR/PENDING.txt"
+        return
+    fi
+    [ -s "$WORK/build_id" ] || die "run './ozbench $PROFILE build' first"
+    if [ "$e" != exp00_gate ] && [ "${NEEDS_GATE:-1}" = 1 ] && ! gate_ok; then
+        die "the gate has not passed for this build: run './ozbench $PROFILE gate' first"
+    fi
+    log "== $e start (profile $PROFILE, build $(cat "$WORK/build_id"))"
+    snapshot_machine "$EXP_DIR/metadata/machine_before.txt"
+    cp "$APP_DIR/settings/common.conf" "$APP_DIR/settings/$PROFILE.conf" "$EXP_DIR/metadata/"
+    cp "$WORK/build_id" "$WORK/build_sources.sha256" "$EXP_DIR/metadata/" 2>/dev/null
+    exp_main
+    snapshot_machine "$EXP_DIR/metadata/machine_after.txt"
+    python3 "$APP_DIR/lib/stats.py" summarize "$EXP_DIR" | tee -a "$LOGFILE"
+    if declare -F exp_analysis > /dev/null; then exp_analysis; fi
+    log "== $e end"
+}
+
+cmd_status() {
+    local c; c=$(current_campaign)
+    echo "profile $PROFILE, build $(cat "$WORK/build_id" 2>/dev/null || echo none), gate $(gate_ok && echo passed || echo NOT passed)"
+    echo "campaign $c"
+    for e in $EXPS; do
+        local d="$c/$e"
+        [ -d "$d" ] || { printf '  %-32s not started\n' "$e"; continue; }
+        local done fail pend
+        done=$(find "$d/raw" -name '*.done' 2>/dev/null | wc -l)
+        fail=$( [ -f "$d/failed.txt" ] && wc -l < "$d/failed.txt" || echo 0)
+        pend=$( [ -f "$d/PENDING.txt" ] && echo " pending: $(cut -c10- "$d/PENDING.txt")" || echo "")
+        printf '  %-32s settings done %-4s failed %-3s%s\n' "$e" "$done" "$fail" "$pend"
+    done
+    if [ -f "$WORK/run.lock" ] && kill -0 "$(cat "$WORK/run.lock")" 2>/dev/null; then
+        echo "a run is in progress (pid $(cat "$WORK/run.lock"))"; else echo "no run in progress"; fi
+}
+
+cmd_pack() {
+    local c; c=$(current_campaign)
+    local t="$HOME/ozbench_${PROFILE}_$(basename "$c").tar.gz"
+    tar czf "$t" -C "$(dirname "$c")" "$(basename "$c")" -C "$WORK" build_id build_sources.sha256 build.log 2>/dev/null
+    ls -lh "$t"; sha256sum "$t"
+}
+
+[ $# -ge 1 ] || { usage; exit 1; }
+case "$1" in help|-h|--help) usage; exit 0;; esac
+load_profile "$1"
+cmd="${2:-status}"
+case "$cmd" in
+    build) cmd_build ;;
+    gate) ( run_exp exp00_gate run ) ;;
+    estimate) for e in $(resolve_exp "${3:-all}"); do run_exp "$e" estimate; done ;;
+    run) if [ -f "$WORK/run.lock" ] && kill -0 "$(cat "$WORK/run.lock")" 2>/dev/null; then
+             die "another run is in progress (pid $(cat "$WORK/run.lock"))"; fi
+         echo $$ > "$WORK/run.lock"; trap 'rm -f "$WORK/run.lock"' EXIT
+         for e in $(resolve_exp "${3:?experiment}"); do ( run_exp "$e" run ); done ;;
+    summarize) for e in $(resolve_exp "${3:-all}"); do
+                   d="$(current_campaign)/$e"; [ -d "$d" ] && python3 "$APP_DIR/lib/stats.py" summarize "$d"; done ;;
+    status) cmd_status ;;
+    new-campaign) rm -f "$WORK/current_campaign"; echo "new campaign: $(current_campaign)" ;;
+    pack) cmd_pack ;;
+    *) usage; exit 1 ;;
+esac

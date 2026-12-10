@@ -1,0 +1,180 @@
+uniform m=8 k=8 n=8 moduli=2 rc=0 int64_mismatch=0 b8b9d2e25f11662c
+uniform m=8 k=8 n=8 moduli=4 rc=0 int64_mismatch=0 5e4265b4d6aef9a7
+uniform m=8 k=8 n=8 moduli=8 rc=0 int64_mismatch=0 b621efa9124c6333
+uniform m=8 k=8 n=8 moduli=14 rc=0 int64_mismatch=0 cfe42e383c48010d
+uniform m=8 k=8 n=8 moduli=15 rc=0 int64_mismatch=0 d98695f5b16ca72e
+uniform m=8 k=8 n=8 moduli=16 rc=0 int64_mismatch=0 8c94e4a00aadc2dd
+uniform m=8 k=8 n=8 moduli=20 rc=0 int64_mismatch=0 d98ce88e2ff26c5d
+uniform m=8 k=8 n=8 moduli=30 rc=0 int64_mismatch=0 d4ec9ad6b4b57002
+uniform m=8 k=8 n=8 moduli=40 rc=0 int64_mismatch=0 1c5f7bb819d7038c
+uniform m=37 k=53 n=29 moduli=2 rc=0 int64_mismatch=0 5630243c78bfd983
+uniform m=37 k=53 n=29 moduli=4 rc=0 int64_mismatch=0 d11a257f9d81ddde
+uniform m=37 k=53 n=29 moduli=8 rc=0 int64_mismatch=0 bb98e93326b051b4
+uniform m=37 k=53 n=29 moduli=14 rc=0 int64_mismatch=0 3c178cb043812be5
+uniform m=37 k=53 n=29 moduli=15 rc=0 int64_mismatch=0 df949aac7da5a6a5
+uniform m=37 k=53 n=29 moduli=16 rc=0 int64_mismatch=0 d7469a2f5d655eb2
+uniform m=37 k=53 n=29 moduli=20 rc=0 int64_mismatch=0 22b08b5719098dc4
+uniform m=37 k=53 n=29 moduli=30 rc=0 int64_mismatch=0 413dfaf141c65135
+uniform m=37 k=53 n=29 moduli=40 rc=0 int64_mismatch=0 c2ed602764cd3e15
+uniform m=64 k=96 n=64 moduli=2 rc=0 int64_mismatch=0 0b9f7c615a7ea988
+uniform m=64 k=96 n=64 moduli=4 rc=0 int64_mismatch=0 46652f396939868f
+uniform m=64 k=96 n=64 moduli=8 rc=0 int64_mismatch=0 ba59e1dd3bc75f79
+uniform m=64 k=96 n=64 moduli=14 rc=0 int64_mismatch=0 9bcf87170f3e90ed
+uniform m=64 k=96 n=64 moduli=15 rc=0 int64_mismatch=0 295e5e5758ccb62b
+uniform m=64 k=96 n=64 moduli=16 rc=0 int64_mismatch=0 7f054c7bf149ae54
+uniform m=64 k=96 n=64 moduli=20 rc=0 int64_mismatch=0 9be6eb556ac20a54
+uniform m=64 k=96 n=64 moduli=30 rc=0 int64_mismatch=0 76236d6d2ee67a54
+uniform m=64 k=96 n=64 moduli=40 rc=0 int64_mismatch=0 bbbe617e3fdb9154
+gaussian m=8 k=8 n=8 moduli=2 rc=0 int64_mismatch=0 f417897d83c6441c
+gaussian m=8 k=8 n=8 moduli=4 rc=0 int64_mismatch=0 5b3faf973bb37caf
+gaussian m=8 k=8 n=8 moduli=8 rc=0 int64_mismatch=0 6f38ebdfedeecbff
+gaussian m=8 k=8 n=8 moduli=14 rc=0 int64_mismatch=0 b6b0660cb0a70a2e
+gaussian m=8 k=8 n=8 moduli=15 rc=0 int64_mismatch=0 cb0682d25a0a16c3
+gaussian m=8 k=8 n=8 moduli=16 rc=0 int64_mismatch=0 880d4ceb8f67a4d7
+gaussian m=8 k=8 n=8 moduli=20 rc=0 int64_mismatch=0 0af567937914b651
+gaussian m=8 k=8 n=8 moduli=30 rc=0 int64_mismatch=0 b9b90a7e632a6e27
+gaussian m=8 k=8 n=8 moduli=40 rc=0 int64_mismatch=0 6b20a904256d4fa9
+gaussian m=37 k=53 n=29 moduli=2 rc=0 int64_mismatch=0 7b391b587a259579
+gaussian m=37 k=53 n=29 moduli=4 rc=0 int64_mismatch=0 95633b1ccdc391d4
+gaussian m=37 k=53 n=29 moduli=8 rc=0 int64_mismatch=0 599dfc917189eee2
+gaussian m=37 k=53 n=29 moduli=14 rc=0 int64_mismatch=0 e449b9007be6fae9
+gaussian m=37 k=53 n=29 moduli=15 rc=0 int64_mismatch=0 365d71ae18934d36
+gaussian m=37 k=53 n=29 moduli=16 rc=0 int64_mismatch=0 028ccfe4cac049e9
+gaussian m=37 k=53 n=29 moduli=20 rc=0 int64_mismatch=0 9385d099998e64b7
+gaussian m=37 k=53 n=29 moduli=30 rc=0 int64_mismatch=0 5210701b76cce977
+gaussian m=37 k=53 n=29 moduli=40 rc=0 int64_mismatch=0 bf56a19d00b2c606
+gaussian m=64 k=96 n=64 moduli=2 rc=0 int64_mismatch=0 b5fba3a2475e9495
+gaussian m=64 k=96 n=64 moduli=4 rc=0 int64_mismatch=0 0760107e9cf1a94e
+gaussian m=64 k=96 n=64 moduli=8 rc=0 int64_mismatch=0 4a28a052a33f9440
+gaussian m=64 k=96 n=64 moduli=14 rc=0 int64_mismatch=0 b2aa460b7eba95d6
+gaussian m=64 k=96 n=64 moduli=15 rc=0 int64_mismatch=0 1ebae3495497e780
+gaussian m=64 k=96 n=64 moduli=16 rc=0 int64_mismatch=0 302145e744e79c50
+gaussian m=64 k=96 n=64 moduli=20 rc=0 int64_mismatch=0 69ab32768cdccd97
+gaussian m=64 k=96 n=64 moduli=30 rc=0 int64_mismatch=0 c0d510265ec9ef04
+gaussian m=64 k=96 n=64 moduli=40 rc=0 int64_mismatch=0 e680864378f110d7
+outliers m=8 k=8 n=8 moduli=2 rc=0 int64_mismatch=0 f57850e2ee3ee254
+outliers m=8 k=8 n=8 moduli=4 rc=0 int64_mismatch=0 a90cb186923569fb
+outliers m=8 k=8 n=8 moduli=8 rc=0 int64_mismatch=0 caeed0fe47604007
+outliers m=8 k=8 n=8 moduli=14 rc=0 int64_mismatch=0 a6da3c44de8f628f
+outliers m=8 k=8 n=8 moduli=15 rc=0 int64_mismatch=0 37c1eed9f2e6737f
+outliers m=8 k=8 n=8 moduli=16 rc=0 int64_mismatch=0 2f379bca76b704bc
+outliers m=8 k=8 n=8 moduli=20 rc=0 int64_mismatch=0 d039a67b505e003c
+outliers m=8 k=8 n=8 moduli=30 rc=0 int64_mismatch=0 df3841ecc4aa84bd
+outliers m=8 k=8 n=8 moduli=40 rc=0 int64_mismatch=0 3a09754f1a52ccfd
+outliers m=37 k=53 n=29 moduli=2 rc=0 int64_mismatch=0 47baea07605adcfb
+outliers m=37 k=53 n=29 moduli=4 rc=0 int64_mismatch=0 ed96268e69f17897
+outliers m=37 k=53 n=29 moduli=8 rc=0 int64_mismatch=0 ebcbdfacabeb2fff
+outliers m=37 k=53 n=29 moduli=14 rc=0 int64_mismatch=0 a45d7de97d7bc064
+outliers m=37 k=53 n=29 moduli=15 rc=0 int64_mismatch=0 99d70b704e46ffbc
+outliers m=37 k=53 n=29 moduli=16 rc=0 int64_mismatch=0 e25cba1e61d934e7
+outliers m=37 k=53 n=29 moduli=20 rc=0 int64_mismatch=0 1c6d4f5e87ec13fe
+outliers m=37 k=53 n=29 moduli=30 rc=0 int64_mismatch=0 861a19c937d2c48c
+outliers m=37 k=53 n=29 moduli=40 rc=0 int64_mismatch=0 49bf7e624d25519e
+outliers m=64 k=96 n=64 moduli=2 rc=0 int64_mismatch=0 db58035cf1e98e8e
+outliers m=64 k=96 n=64 moduli=4 rc=0 int64_mismatch=0 a7fc52d65b24a53c
+outliers m=64 k=96 n=64 moduli=8 rc=0 int64_mismatch=0 6de7a25e994599ae
+outliers m=64 k=96 n=64 moduli=14 rc=0 int64_mismatch=0 31b66ece6fa62720
+outliers m=64 k=96 n=64 moduli=15 rc=0 int64_mismatch=0 e46130e6a2542bfe
+outliers m=64 k=96 n=64 moduli=16 rc=0 int64_mismatch=0 5b93441a4223e53f
+outliers m=64 k=96 n=64 moduli=20 rc=0 int64_mismatch=0 e6a60a90f35d4218
+outliers m=64 k=96 n=64 moduli=30 rc=0 int64_mismatch=0 79c0b01b1a04c640
+outliers m=64 k=96 n=64 moduli=40 rc=0 int64_mismatch=0 75b1d37cf1c8d5c2
+cancellation m=8 k=8 n=8 moduli=2 rc=0 int64_mismatch=0 dd54fcac90a31cc5
+cancellation m=8 k=8 n=8 moduli=4 rc=0 int64_mismatch=0 ed90a2a9be3812a4
+cancellation m=8 k=8 n=8 moduli=8 rc=0 int64_mismatch=0 44a2ebf8f7c20009
+cancellation m=8 k=8 n=8 moduli=14 rc=0 int64_mismatch=0 6481ca926cb6471f
+cancellation m=8 k=8 n=8 moduli=15 rc=0 int64_mismatch=0 55f31e4441bea897
+cancellation m=8 k=8 n=8 moduli=16 rc=0 int64_mismatch=0 a35398a33b886c25
+cancellation m=8 k=8 n=8 moduli=20 rc=0 int64_mismatch=0 8ddc3250ca5ba605
+cancellation m=8 k=8 n=8 moduli=30 rc=0 int64_mismatch=0 ec50c0729854e1fa
+cancellation m=8 k=8 n=8 moduli=40 rc=0 int64_mismatch=0 5be5b3f9cd3e4837
+cancellation m=37 k=53 n=29 moduli=2 rc=0 int64_mismatch=0 769eece11198c5c4
+cancellation m=37 k=53 n=29 moduli=4 rc=0 int64_mismatch=0 b7219c7079950b05
+cancellation m=37 k=53 n=29 moduli=8 rc=0 int64_mismatch=0 c710837c730d7a91
+cancellation m=37 k=53 n=29 moduli=14 rc=0 int64_mismatch=0 e2f958f99ea9aa90
+cancellation m=37 k=53 n=29 moduli=15 rc=0 int64_mismatch=0 d6e976b76f75f752
+cancellation m=37 k=53 n=29 moduli=16 rc=0 int64_mismatch=0 2a9ff3e51d18659d
+cancellation m=37 k=53 n=29 moduli=20 rc=0 int64_mismatch=0 e59f3dbe1f2ced91
+cancellation m=37 k=53 n=29 moduli=30 rc=0 int64_mismatch=0 6168865a34c0e9e0
+cancellation m=37 k=53 n=29 moduli=40 rc=0 int64_mismatch=0 dbaa047781ffe4a0
+cancellation m=64 k=96 n=64 moduli=2 rc=0 int64_mismatch=0 288a64d23005b465
+cancellation m=64 k=96 n=64 moduli=4 rc=0 int64_mismatch=0 1bc745804da0735e
+cancellation m=64 k=96 n=64 moduli=8 rc=0 int64_mismatch=0 810629052b66a4be
+cancellation m=64 k=96 n=64 moduli=14 rc=0 int64_mismatch=0 798474024a3879ce
+cancellation m=64 k=96 n=64 moduli=15 rc=0 int64_mismatch=0 49476393074a6352
+cancellation m=64 k=96 n=64 moduli=16 rc=0 int64_mismatch=0 b3be2e56a516e523
+cancellation m=64 k=96 n=64 moduli=20 rc=0 int64_mismatch=0 7099cc1f73648465
+cancellation m=64 k=96 n=64 moduli=30 rc=0 int64_mismatch=0 e576479fc7736465
+cancellation m=64 k=96 n=64 moduli=40 rc=0 int64_mismatch=0 73e11e214af19b14
+wide_exponent m=8 k=8 n=8 moduli=2 rc=0 int64_mismatch=0 9780e8d27642bce8
+wide_exponent m=8 k=8 n=8 moduli=4 rc=0 int64_mismatch=0 aaf247f79a095be4
+wide_exponent m=8 k=8 n=8 moduli=8 rc=0 int64_mismatch=0 40bbfaa204483efb
+wide_exponent m=8 k=8 n=8 moduli=14 rc=0 int64_mismatch=0 596ae557d254bf17
+wide_exponent m=8 k=8 n=8 moduli=15 rc=0 int64_mismatch=0 aaa455a67138972d
+wide_exponent m=8 k=8 n=8 moduli=16 rc=0 int64_mismatch=0 a587d32f7b676714
+wide_exponent m=8 k=8 n=8 moduli=20 rc=0 int64_mismatch=0 d7ae2a37c3e868f7
+wide_exponent m=8 k=8 n=8 moduli=30 rc=0 int64_mismatch=0 e2a046f3bdf7aad4
+wide_exponent m=8 k=8 n=8 moduli=40 rc=0 int64_mismatch=0 8d1f3d22d30d01b4
+wide_exponent m=37 k=53 n=29 moduli=2 rc=0 int64_mismatch=0 7f624731bf556457
+wide_exponent m=37 k=53 n=29 moduli=4 rc=0 int64_mismatch=0 169e913a391720b5
+wide_exponent m=37 k=53 n=29 moduli=8 rc=0 int64_mismatch=0 3ede96a23e17c48c
+wide_exponent m=37 k=53 n=29 moduli=14 rc=0 int64_mismatch=0 9d3cd462fdce4b8c
+wide_exponent m=37 k=53 n=29 moduli=15 rc=0 int64_mismatch=0 a5a80385c56ca4b0
+wide_exponent m=37 k=53 n=29 moduli=16 rc=0 int64_mismatch=0 6f0dafe471d5e76c
+wide_exponent m=37 k=53 n=29 moduli=20 rc=0 int64_mismatch=0 5e64ef58848e2830
+wide_exponent m=37 k=53 n=29 moduli=30 rc=0 int64_mismatch=0 b19518fc41c25f60
+wide_exponent m=37 k=53 n=29 moduli=40 rc=0 int64_mismatch=0 4439c932a6820824
+wide_exponent m=64 k=96 n=64 moduli=2 rc=0 int64_mismatch=0 57736245b02a8b28
+wide_exponent m=64 k=96 n=64 moduli=4 rc=0 int64_mismatch=0 2acd0a9b19cb25f2
+wide_exponent m=64 k=96 n=64 moduli=8 rc=0 int64_mismatch=0 aec370695c5a5699
+wide_exponent m=64 k=96 n=64 moduli=14 rc=0 int64_mismatch=0 3d3982f2e01ba333
+wide_exponent m=64 k=96 n=64 moduli=15 rc=0 int64_mismatch=0 4d7509de72b895b8
+wide_exponent m=64 k=96 n=64 moduli=16 rc=0 int64_mismatch=0 0707de6f94228818
+wide_exponent m=64 k=96 n=64 moduli=20 rc=0 int64_mismatch=0 ff91f7cf144697c4
+wide_exponent m=64 k=96 n=64 moduli=30 rc=0 int64_mismatch=0 035ef45f2fde764c
+wide_exponent m=64 k=96 n=64 moduli=40 rc=0 int64_mismatch=0 4704ebd14f9aef31
+dd uniform m=8 k=8 n=8 moduli=14 rc=0 int64_mismatch=0 edf856a3b7557e23
+dd uniform m=8 k=8 n=8 moduli=30 rc=0 int64_mismatch=0 edf856a3b7557e23
+dd uniform m=8 k=8 n=8 moduli=40 rc=0 int64_mismatch=0 edf856a3b7557e23
+dd uniform m=37 k=53 n=29 moduli=14 rc=0 int64_mismatch=0 6a07a3e278bd58f0
+dd uniform m=37 k=53 n=29 moduli=30 rc=0 int64_mismatch=0 6a07a3e278bd58f0
+dd uniform m=37 k=53 n=29 moduli=40 rc=0 int64_mismatch=0 6a07a3e278bd58f0
+dd uniform m=64 k=96 n=64 moduli=14 rc=0 int64_mismatch=0 9c70abff3f333434
+dd uniform m=64 k=96 n=64 moduli=30 rc=0 int64_mismatch=0 2ebd6d876ad10098
+dd uniform m=64 k=96 n=64 moduli=40 rc=0 int64_mismatch=0 2ebd6d876ad10098
+dd gaussian m=8 k=8 n=8 moduli=14 rc=0 int64_mismatch=0 48c0a8ff1108d1e2
+dd gaussian m=8 k=8 n=8 moduli=30 rc=0 int64_mismatch=0 47bb07c39fa37f93
+dd gaussian m=8 k=8 n=8 moduli=40 rc=0 int64_mismatch=0 47bb07c39fa37f93
+dd gaussian m=37 k=53 n=29 moduli=14 rc=0 int64_mismatch=0 efe8ccca2d9f3968
+dd gaussian m=37 k=53 n=29 moduli=30 rc=0 int64_mismatch=0 467bab3a1fba4a5c
+dd gaussian m=37 k=53 n=29 moduli=40 rc=0 int64_mismatch=0 467bab3a1fba4a5c
+dd gaussian m=64 k=96 n=64 moduli=14 rc=0 int64_mismatch=0 6f3425c87ea61a68
+dd gaussian m=64 k=96 n=64 moduli=30 rc=0 int64_mismatch=0 8a7929de0938948d
+dd gaussian m=64 k=96 n=64 moduli=40 rc=0 int64_mismatch=0 8a7929de0938948d
+dd outliers m=8 k=8 n=8 moduli=14 rc=0 int64_mismatch=0 024d6e66d954347f
+dd outliers m=8 k=8 n=8 moduli=30 rc=0 int64_mismatch=0 024d6e66d954347f
+dd outliers m=8 k=8 n=8 moduli=40 rc=0 int64_mismatch=0 024d6e66d954347f
+dd outliers m=37 k=53 n=29 moduli=14 rc=0 int64_mismatch=0 eba125d168b0bf74
+dd outliers m=37 k=53 n=29 moduli=30 rc=0 int64_mismatch=0 e94bba1ae0d5fd27
+dd outliers m=37 k=53 n=29 moduli=40 rc=0 int64_mismatch=0 e94bba1ae0d5fd27
+dd outliers m=64 k=96 n=64 moduli=14 rc=0 int64_mismatch=0 e268f651f47b37be
+dd outliers m=64 k=96 n=64 moduli=30 rc=0 int64_mismatch=0 939894eed4aec092
+dd outliers m=64 k=96 n=64 moduli=40 rc=0 int64_mismatch=0 939894eed4aec092
+dd cancellation m=8 k=8 n=8 moduli=14 rc=0 int64_mismatch=0 51a71c10d937eb96
+dd cancellation m=8 k=8 n=8 moduli=30 rc=0 int64_mismatch=0 429af4bc3650b1a4
+dd cancellation m=8 k=8 n=8 moduli=40 rc=0 int64_mismatch=0 429af4bc3650b1a4
+dd cancellation m=37 k=53 n=29 moduli=14 rc=0 int64_mismatch=0 d6935e7492819238
+dd cancellation m=37 k=53 n=29 moduli=30 rc=0 int64_mismatch=0 07d648548de6215e
+dd cancellation m=37 k=53 n=29 moduli=40 rc=0 int64_mismatch=0 07d648548de6215e
+dd cancellation m=64 k=96 n=64 moduli=14 rc=0 int64_mismatch=0 7911076128ec8523
+dd cancellation m=64 k=96 n=64 moduli=30 rc=0 int64_mismatch=0 948aa85e10b5c3de
+dd cancellation m=64 k=96 n=64 moduli=40 rc=0 int64_mismatch=0 948aa85e10b5c3de
+dd wide_exponent m=8 k=8 n=8 moduli=14 rc=0 int64_mismatch=0 03ea13cdbcd2dd1f
+dd wide_exponent m=8 k=8 n=8 moduli=30 rc=0 int64_mismatch=0 3e0ac783b861d0c1
+dd wide_exponent m=8 k=8 n=8 moduli=40 rc=0 int64_mismatch=0 b24448d7330b2cf6
+dd wide_exponent m=37 k=53 n=29 moduli=14 rc=0 int64_mismatch=0 a71e0011e46d5b0c
+dd wide_exponent m=37 k=53 n=29 moduli=30 rc=0 int64_mismatch=0 5d3b1a560ec375ab
+dd wide_exponent m=37 k=53 n=29 moduli=40 rc=0 int64_mismatch=0 8a49b438ef93ff55
+dd wide_exponent m=64 k=96 n=64 moduli=14 rc=0 int64_mismatch=0 c328f2f5108e488d
+dd wide_exponent m=64 k=96 n=64 moduli=30 rc=0 int64_mismatch=0 7a9fa9976575808d
+dd wide_exponent m=64 k=96 n=64 moduli=40 rc=0 int64_mismatch=0 64d15b4805825ab1
