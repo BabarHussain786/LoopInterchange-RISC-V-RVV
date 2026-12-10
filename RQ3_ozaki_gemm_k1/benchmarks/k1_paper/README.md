@@ -14,16 +14,17 @@ The K3 paper experiments, repeated on the SpacemiT K1 with the same code, protoc
 | File | Where it runs | Does |
 |---|---|---|
 | `benchmarks/settings/k1paper.conf` | K1 | `k1.conf` plus the paper sizes (exp04 and exp11 at n = 2048 only) |
-| `benchmarks/k1_paper/run_k1_paper.sh` | K1 | board checks, OpenBLAS, build, gate, estimate, the five experiments, pack |
+| `benchmarks/k1_paper/run_k1_paper.sh` | K1 | board checks, OpenBLAS, build, gate, estimate, the six experiments, pack |
 | `benchmarks/k1_paper/compare_digests.py` | PC | checks that every board result is bit-identical to the PC result (so the PC accuracy results hold on the board) |
 
 | Exp | Paper use | K1 settings |
 |---|---|---|
 | exp01 | Fig. 4 OpenBLAS baseline, engine rates | sizes 256 to 2048 |
 | exp06 | Fig. 4 throughput | 4 IME + 4 RVV, 4 IME, 8 RVV; 256 to 2048; FP32 and FP64 level |
+| exp03 | Fig. S1 worker scaling (added 10 Dec) | 1 core (IME on core 0, RVV on core 4) vs 4 IME, 4 IME + 4 RVV and 8 RVV workers; n = 512 and 2048; input-class check at 1024 |
 | exp04 | Fig. 5 work split | 4 IME + 4 RVV, 9 static shares and dynamic; references 4 IME, 8 RVV; n = 2048 |
 | exp11 | Fig. 6 double-double | 20, 30, 40 moduli; 4 IME, 4 IME + 4 RVV, 8 RVV; n = 2048 |
-| exp08 | Figs. 4 and 6 OzBLAS and QD baselines | 256 to 2048 |
+| exp08 | Figs. 4 and 6 OzBLAS and double-double GEMM (QD arithmetic) baselines | 256 to 2048 |
 
 The K1 has IME on cores 0-3 only, so its mixes are 4 IME, 4 IME + 4 RVV and 8 RVV (K3: up to 8 IME).
 
@@ -97,6 +98,7 @@ on the PC (scalar code); `--output fp64` and `--output dd` check one part at a t
 | Test | Result |
 |---|---|
 | `bash -n`, profile loads, `./ozbench k1paper estimate` for exp01/04/06/08/11 | ok (exp04: 24 settings, exp11: 9) |
+| exp03 added 10 December: `bash -n`, `./ozbench k1paper estimate 3` | ok (21 settings, rough estimate 27 min); same run mechanism as the others, not re-run under QEMU |
 | QEMU (VLEN 256) with a test copy of the profile: `check` | build ok, gate 12/12 PASS, estimate |
 | QEMU: `run`, then `run` again | all five experiments, pack, `ALL DONE`; second run skipped every finished setting |
 | `compare_digests.py` on the K3 campaign 20261207T124211Z_k3 | identical to the PC for every K3 run checked: FP64 n = 256 to 2048 at 8 moduli, n = 256 to 1024 at 15 moduli (all 5 input classes at 1024), double-double n = 1024 at 20, 30, 40 moduli |

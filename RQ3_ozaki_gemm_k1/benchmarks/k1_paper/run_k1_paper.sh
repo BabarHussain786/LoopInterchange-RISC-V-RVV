@@ -5,14 +5,15 @@
 #
 #   bash run_k1_paper.sh check     board checks, OpenBLAS, build, gate, time estimate; runs nothing else
 #   nohup setsid bash run_k1_paper.sh run > ~/k1_paper_run/nohup.log 2>&1 &
-#                                  everything: check steps, then exp01, exp06, exp04, exp11, exp08, pack
+#                                  everything: check steps, then exp01, exp06, exp03, exp04, exp11, exp08, pack
 #   bash run_k1_paper.sh status    progress
 #
 # Resumable: starting "run" again skips every finished setting.
 # Experiments (same protocol and input as the K3 campaign 20261207T124211Z_k3):
 #   exp01 engines and OpenBLAS baseline (Fig. 4)    exp06 throughput 256-2048 (Fig. 4)
 #   exp04 IME/RVV split, n = 2048 (Fig. 5)          exp11 double-double 20/30/40 moduli, n = 2048 (Fig. 6)
-#   exp08 OzBLAS and QD double-double GEMM (Figs. 4 and 6)
+#   exp03 1 core vs all workers of one engine, n = 512 and 2048 (Fig. S1; added 2026-12-10)
+#   exp08 OzBLAS and the double-double GEMM baseline with QD arithmetic (Figs. 4 and 6)
 set -uo pipefail
 
 APP="${OZBENCH_APP:-$HOME/ozbench_app/benchmarks}"
@@ -20,7 +21,7 @@ P="${K1P_PROFILE:-k1paper}"          # test only: another profile
 OUT="$HOME/k1_paper_run"
 LOG="$OUT/progress.log"
 WORK="${OZBENCH_WORK:-$HOME/research/ozaki_gemm/work/${K1P_WORKNAME:-k1}}"
-EXPS="1 6 4 11 8"
+EXPS="1 6 3 4 11 8"
 mkdir -p "$OUT"
 
 say()  { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" | tee -a "$LOG"; }
